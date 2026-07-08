@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Де зламався процес? — EEF</title>
+<script src="SCORM_API_wrapper.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --brand-primary: #1ACEC4;
+  --brand-secondary: #1699B4;
+  --brand-gradient: linear-gradient(135deg, #1ACEC4, #1699B4);
+  --brand-black: #000000;
+  --brand-white: #FFFFFF;
+  --brand-gray-light: #F5F5F5;
+  --brand-gray-mid: #E0E0E0;
+  --brand-gray-dark: #9E9E9E;
+  --feedback-correct: #E8F9F7;
+  --feedback-correct-border: #1ACEC4;
+  --feedback-wrong: #FFF0F0;
+  --feedback-wrong-border: #E53935;
+  --feedback-grey: #FFF8E1;
+  --feedback-grey-border: #FFB300;
+  --radius-card: 14px;
+  --radius-btn: 8px;
+  --transition-fast: 0.2s ease;
+  --transition-smooth: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+html, body {
+  height: 100%; overflow: hidden;
+  font-family: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 400; color: var(--brand-black); background: var(--brand-white);
+}
+
+/* ===== SVG BG ===== */
+.bg-decoration {
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  z-index: 0; pointer-events: none;
+}
+
+/* ===== SCREENS ===== */
+.screen {
+  display: none; flex-direction: column;
+  height: 100vh; width: 100vw;
+  overflow: hidden; position: relative; z-index: 1;
+}
+.screen.active { display: flex; }
+
+/* ===== INTRO ===== */
+.intro-screen { align-items: center; justify-content: center; padding: 1.5rem; }
+.intro-card {
+  max-width: 640px; width: 100%;
+  background: var(--brand-white);
+  border-radius: var(--radius-card);
+  box-shadow: 0 4px 30px rgba(0,0,0,0.08);
+  padding: 2.2rem 2rem; text-align: center;
+  position: relative; z-index: 1;
+}
+.intro-badge {
+  display: inline-block; background: var(--brand-gradient);
+  color: var(--brand-white); padding: 5px 16px; border-radius: 20px;
+  font-size: 0.864rem; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; margin-bottom: 1rem;
+}
+.intro-card h1 { font-weight: 600; font-size: 1.86rem; line-height: 1.2; margin-bottom: 1rem; }
+.intro-scenario {
+  background: var(--brand-gray-light); border-left: 4px solid var(--brand-primary);
+  padding: 0.9rem 1.1rem; border-radius: 0 10px 10px 0;
+  margin-bottom: 1rem; text-align: left; font-size: 1.056rem; line-height: 1.6;
+}
+.intro-scenario em { font-weight: 600; font-style: normal; }
+.intro-instruction {
+  font-size: 1.008rem; line-height: 1.55; color: #333;
+  margin-bottom: 1.3rem; text-align: left;
+}
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 36px; background: var(--brand-gradient);
+  color: var(--brand-white); font-family: 'Montserrat', sans-serif;
+  font-weight: 600; font-size: 1.056rem; border: none;
+  border-radius: var(--radius-btn); cursor: pointer;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn-secondary {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 28px; background: transparent; color: var(--brand-black);
+  font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: 1.008rem;
+  border: 2px solid var(--brand-gray-mid); border-radius: var(--radius-btn);
+  cursor: pointer; transition: border-color var(--transition-fast);
+}
+.btn-secondary:hover { border-color: var(--brand-primary); }
+
+/* ===== STEP SCREEN ===== */
+.step-screen { background: var(--brand-white); }
+.step-top-bar {
+  position: relative; z-index: 2;
+  padding: 12px 28px 8px; flex-shrink: 0;
+}
+.step-top-bar h1 { font-weight: 600; font-size: 1.32rem; line-height: 1.2; }
+.step-top-bar .subtitle { font-weight: 300; font-style: italic; font-size: 0.888rem; color: var(--brand-gray-dark); margin-top: 2px; }
+.progress-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.progress-track { flex: 1; height: 5px; background: var(--brand-gray-light); border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--brand-gradient); border-radius: 3px; transition: width var(--transition-smooth); }
+.progress-label { font-weight: 600; font-size: 0.864rem; color: var(--brand-gray-dark); white-space: nowrap; }
+
+/* Step content */
+.step-content {
+  flex: 1; display: flex; flex-direction: column;
+  max-width: 800px; width: 100%; margin: 0 auto;
+  padding: 6px 28px 0; overflow-y: auto;
+  position: relative; z-index: 1;
+}
+.situation-box {
+  background: var(--brand-gray-light); border-left: 4px solid var(--brand-primary);
+  padding: 0.8rem 1rem; border-radius: 0 10px 10px 0;
+  margin-bottom: 0.7rem; font-size: 1.008rem; line-height: 1.6;
+}
+.situation-box .speaker {
+  font-weight: 600; font-style: italic; color: var(--brand-secondary);
+  display: block; margin-bottom: 0.3rem; font-size: 0.936rem;
+}
+.question-label {
+  font-weight: 600; font-size: 1.056rem; margin-bottom: 0.6rem;
+  color: var(--brand-black);
+}
+.options-list { display: flex; flex-direction: column; gap: 8px; }
+.option-btn {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 14px; background: var(--brand-white);
+  border: 2px solid var(--brand-gray-mid); border-radius: 10px;
+  cursor: pointer; text-align: left; font-family: 'Montserrat', sans-serif;
+  font-size: 0.984rem; line-height: 1.5; color: var(--brand-black);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+.option-btn:hover { border-color: var(--brand-primary); box-shadow: 0 3px 12px rgba(0,0,0,0.06); transform: translateY(-1px); }
+.option-btn .opt-letter {
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--brand-gray-light); font-weight: 600;
+  font-size: 0.936rem; flex-shrink: 0; margin-top: 1px;
+}
+.option-btn:hover .opt-letter { background: rgba(26,206,196,0.15); color: var(--brand-secondary); }
+
+/* Step nav */
+.step-nav {
+  position: relative; z-index: 2; flex-shrink: 0;
+  padding: 8px 28px 14px;
+  display: flex; align-items: center; justify-content: center;
+}
+.step-dots { display: flex; gap: 8px; }
+.sdot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--brand-gray-mid);
+  transition: background var(--transition-fast), transform var(--transition-fast);
+}
+.sdot.active { background: var(--brand-primary); transform: scale(1.2); }
+.sdot.done { background: var(--brand-primary); }
+
+/* ===== FEEDBACK OVERLAY ===== */
+.feedback-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.45); backdrop-filter: blur(4px);
+  z-index: 1000; align-items: center; justify-content: center; padding: 1rem;
+}
+.feedback-overlay.active { display: flex; }
+.feedback-modal {
+  background: var(--brand-white); border-radius: var(--radius-card);
+  max-width: 520px; width: 100%;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.18);
+  overflow: hidden; animation: modalIn 0.3s ease;
+}
+@keyframes modalIn {
+  from { transform: translateY(16px) scale(0.97); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+.fb-stripe { height: 5px; }
+.fb-stripe.correct { background: var(--brand-gradient); }
+.fb-stripe.wrong { background: var(--feedback-wrong-border); }
+.fb-stripe.grey { background: var(--feedback-grey-border); }
+.fb-body-wrap { padding: 1.3rem 1.4rem; }
+.fb-body-wrap .fb-text { font-size: 1.032rem; line-height: 1.7; color: var(--brand-black); margin-bottom: 1.2rem; }
+.fb-body-wrap .fb-text em { font-style: italic; color: var(--brand-gray-dark); }
+.fb-action {
+  display: flex; justify-content: flex-end; gap: 10px;
+  padding: 0 1.4rem 1.3rem;
+}
+.fb-action .btn-primary { padding: 10px 28px; font-size: 1.008rem; }
+.fb-action .btn-back {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 10px 20px; background: transparent; color: var(--brand-gray-dark);
+  font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: 0.984rem;
+  border: none; cursor: pointer; transition: color var(--transition-fast);
+}
+.fb-action .btn-back:hover { color: var(--brand-black); }
+
+/* ===== RESULT SCREEN ===== */
+.result-screen { align-items: center; justify-content: center; padding: 1.5rem; }
+.result-card {
+  max-width: 600px; width: 100%;
+  background: var(--brand-white); border-radius: var(--radius-card);
+  box-shadow: 0 4px 30px rgba(0,0,0,0.08);
+  padding: 2rem; text-align: center;
+  position: relative; z-index: 1;
+  max-height: 92vh; overflow-y: auto;
+}
+.result-score {
+  font-size: 2.88rem; font-weight: 600;
+  background: var(--brand-gradient);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text; margin: 4px 0;
+}
+.result-subtitle {
+  font-weight: 300; font-style: italic; font-size: 0.984rem;
+  color: var(--brand-gray-dark); margin-bottom: 1rem;
+}
+.result-card h2 { font-weight: 600; font-size: 1.26rem; margin-bottom: 0.8rem; }
+.job-aid {
+  background: var(--brand-gray-light); border-radius: 12px;
+  padding: 1rem 1.1rem; text-align: left; margin-bottom: 0.8rem;
+}
+.job-aid-title {
+  font-size: 0.792rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--brand-gray-dark); margin-bottom: 0.6rem;
+}
+.job-aid-item { display: flex; gap: 10px; margin-bottom: 0.5rem; align-items: flex-start; }
+.job-aid-item:last-child { margin-bottom: 0; }
+.job-aid-num {
+  width: 22px; height: 22px; background: var(--brand-gradient);
+  color: var(--brand-white); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.792rem; font-weight: 600; flex-shrink: 0;
+}
+.job-aid-text { font-size: 0.936rem; line-height: 1.5; }
+.job-aid-text strong { font-weight: 600; }
+.result-footer-note {
+  font-size: 0.912rem; line-height: 1.5; color: #555;
+  text-align: left; margin-bottom: 1rem;
+  padding: 0.6rem 0.8rem; border-left: 3px solid var(--brand-primary);
+  background: var(--feedback-correct); border-radius: 0 8px 8px 0;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 700px) {
+  .step-top-bar, .step-content, .step-nav { padding-left: 14px; padding-right: 14px; }
+  .intro-card, .result-card { padding: 1.5rem 1.2rem; }
+  .intro-card h1 { font-size: 1.56rem; }
+}
+@media (max-height: 640px) {
+  .step-top-bar { padding: 6px 20px 4px; }
+  .step-top-bar h1 { font-size: 1.14rem; }
+  .step-content { padding: 2px 20px 0; }
+  .situation-box { padding: 0.5rem 0.8rem; margin-bottom: 0.4rem; font-size: 0.936rem; }
+  .option-btn { padding: 8px 10px; font-size: 0.912rem; }
+  .step-nav { padding: 4px 20px 8px; }
+}
+</style>
+</head>
+<body>
+
+<svg class="bg-decoration" viewBox="0 0 1440 900" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <circle cx="150" cy="800" r="260" fill="#E0E0E0" opacity="0.3"/>
+  <defs><linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1ACEC4"/><stop offset="100%" stop-color="#1699B4"/></linearGradient></defs>
+  <path d="M 50 510 A 280 280 0 1 0 430 680" fill="none" stroke="url(#arcGrad)" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="290" cy="420" r="16" fill="#E0E0E0" opacity="0.55"/>
+  <polygon points="820,180 970,265 820,350" fill="#E0E0E0" opacity="0.2"/>
+  <circle cx="920" cy="540" r="14" fill="#1ACEC4" opacity="0.6"/>
+  <circle cx="1200" cy="170" r="9" fill="#D0D0D0" opacity="0.45"/>
+</svg>
+
+<!-- ========== INTRO ========== -->
+<div id="intro" class="screen intro-screen active">
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:1.5rem;position:relative;z-index:1;">
+    <div class="intro-card">
+      <div class="intro-badge">Практична вправа</div>
+      <h1>Де зламався процес?</h1>
+      <div class="intro-scenario">
+        <span style="font-size:1.32rem;margin-right:4px;">👩‍💼</span>
+        <em>Оксана</em> — рекрутерка служби зайнятості. Роботодавець звернувся із запитом: «Терміново потрібен бухгалтер». Оксана поспішає — у неї ще кілька вакансій у роботі.
+      </div>
+      <p class="intro-instruction">
+        Ви спостерігаєте за діями Оксани й можете порадити, як вчинити. На кожному кроці — три варіанти. Один правильний, один — типова помилка, і один — очевидний пропуск етапу. <strong>Зворотний зв’язок покаже наслідки вибору.</strong>
+      </p>
+      <button class="btn-primary" onclick="startGame()">
+        Почати
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== STEP SCREEN ========== -->
+<div id="stepScreen" class="screen step-screen">
+  <div class="step-top-bar">
+    <h1>Де зламався процес?</h1>
+    <div class="subtitle" id="stepSubtitle"></div>
+    <div class="progress-row">
+      <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      <div class="progress-label" id="progressLabel">Крок 1 / 4</div>
+    </div>
+  </div>
+  <div class="step-content" id="stepContent"></div>
+  <div class="step-nav">
+    <div class="step-dots" id="stepDots"></div>
+  </div>
+</div>
+
+<!-- ========== FEEDBACK OVERLAY ========== -->
+<div class="feedback-overlay" id="feedbackOverlay">
+  <div class="feedback-modal" id="feedbackModal">
+    <div class="fb-stripe" id="fbStripe"></div>
+    <div class="fb-body-wrap">
+      <div class="fb-text" id="fbText"></div>
+    </div>
+    <div class="fb-action" id="fbAction"></div>
+  </div>
+</div>
+
+<!-- ========== RESULT ========== -->
+<div id="result" class="screen result-screen">
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:1.5rem;position:relative;z-index:1;">
+    <div class="result-card">
+      <div class="result-score" id="resultScore"></div>
+      <div class="result-subtitle" id="resultSubtitle"></div>
+      <h2>Job Aid: етапи рекрутингу</h2>
+      <div class="job-aid">
+        <div class="job-aid-item"><div class="job-aid-num">1</div><div class="job-aid-text"><strong>Формування профілю посади</strong> — визначте разом із роботодавцем, який результат, компетенції та умови роботи потрібні для конкретної ролі.</div></div>
+        <div class="job-aid-item"><div class="job-aid-num">2</div><div class="job-aid-text"><strong>Аналіз ринку праці</strong> — перевірте реалістичність умов ДО початку пошуку.</div></div>
+        <div class="job-aid-item"><div class="job-aid-num">3</div><div class="job-aid-text"><strong>Стратегія пошуку</strong> — оберіть релевантну стратегію: активний, пасивний або комбінований пошук.</div></div>
+        <div class="job-aid-item"><div class="job-aid-num">4</div><div class="job-aid-text"><strong>Копірайтинг вакансії</strong> — опишіть не лише вимоги, а й ціннісну пропозицію, щоб «продати» кандидату/-ці вакансію.</div></div>
+        <div class="job-aid-item"><div class="job-aid-num">5</div><div class="job-aid-text"><strong>Відбір та оцінка</strong> — погодьте критерії та етапи відбору заздалегідь.</div></div>
+        <div class="job-aid-item"><div class="job-aid-num">6</div><div class="job-aid-text"><strong>Вихід на роботу</strong> — координуйте офер, оформлення та підтримуйте контакт з обраним/-ою кандидатом/-кою до першого дня.</div></div>
+        <div class="job-aid-item"><div class="job-aid-num">7</div><div class="job-aid-text"><strong>Адаптація</strong> — залишайтеся на зв’язку до завершення адаптаційного періоду працівника/-иці, перевіряйте, чи виправдалися очікування обох сторін.</div></div>
+      </div>
+      <div class="result-footer-note">
+        <strong>Зворотний зв’язок кандидату/-ці:</strong> надайте коректний фідбек, підтвердьте сильні сторони, назвіть конкретну причину відмови за критеріями профілю, залишивши «двері відчиненими».
+      </div>
+      <button class="btn-secondary" onclick="restartGame()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        Пройти ще раз
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════
+   SCORM
+   ══════════════════════════════════════ */
+window.addEventListener('load', function () {
+  SCORM.init();
+  var s = SCORM.get("cmi.core.lesson_status");
+  if (!s || s === "not attempted" || s === "") SCORM.setStatus("incomplete");
+});
+window.addEventListener('beforeunload', function () { SCORM.finish(); });
+
+/* ══════════════════════════════════════
+   STEPS DATA — options shuffled per user request
+   ══════════════════════════════════════ */
+var STEPS = [
+  {
+    title: "Крок 1. Формування профілю посади",
+    situation: "Оксана отримала запит від роботодавця: «Терміново потрібен бухгалтер з досвідом від 3 років».\n\nОксана каже: «Все зрозуміло: бухгалтер, 3 роки досвіду. Почну переглядати резюме просто зараз!».",
+    options: [
+      {
+        letter: "А",
+        text: "Запропонувати Оксані сформувати профіль посади разом із роботодавцем: який результат має давати ця людина, які компетенції потрібні, у яких умовах працюватиме.",
+        type: "correct",
+        feedback: "Роботодавець виділив годину свого часу, і ви разом прописали профіль посади. Тепер вам чітко зрозуміло, під які задачі потрібен фахівець/-чиня, якими компетенціями він / вона повинен/-на володіти."
+      },
+      {
+        letter: "Б",
+        text: "Погодитися з Оксаною. Запит зрозумілий, можна починати пошук.",
+        type: "wrong",
+        feedback: "Минув тиждень. Роботодавець зателефонував: «Не підходить. Мені потрібна людина на повне ведення ТОВ з 50 співробітниками, а ви надсилаєте тих, хто працював тільки з первинною документацією». Оксана втратила тиждень — пошук доведеться починати заново."
+      },
+      {
+        letter: "В",
+        text: "Запропонувати Оксані спершу уточнити деталі: яка зарплата, офіс чи віддалено.",
+        type: "grey",
+        feedback: "Оксана уточнила формальні вимоги й почала шукати бухгалтера з 3 роками досвіду за 18\u00A0000 грн. Резюме приходять, але роботодавець знову каже «не підходить». Причина: Оксана з’ясувала «скільки» і\u00A0«за\u00A0скільки», але не з’ясувала, ЩО людина має робити щодня. Формальні вимоги — це ще не профіль\u00A0посади."
+      }
+    ]
+  },
+  {
+    title: "Крок 2. Аналіз ринку праці",
+    situation: "Профіль посади готовий. Роботодавець очікує бухгалтера, який вестиме повний облік невеликого підприємства, зарплата — 18\u00A0000 грн.\n\nОксана каже: «Профіль є, можна одразу розміщувати вакансію!».",
+    options: [
+      {
+        letter: "А",
+        text: "Запропонувати Оксані взяти декілька днів на аналіз ринку, щоб подивитися кількість опублікованих вакансій і резюме кандидатів/-ок, які в активному пошуку.",
+        type: "grey",
+        feedback: "Оксана побачила, що вакансій багато, і опублікувала свою. Відгуки є, але кандидати/-ки відмовляються після першого контакту. Причина: зарплата нижча за ринкову. Оксана подивилася на кількість вакансій, але не порівняла умови. Два тижні втрачено."
+      },
+      {
+        letter: "Б",
+        text: "Запропонувати Оксані обговорити з роботодавцем, чи є час на короткий аналіз ринку та зустріч для обговорення результатів до старту підбору. Якщо ні — почати пошук одразу, паралельно аналізуючи ринок, а за потреби ініціювати зустріч з роботодавцем та запропонувати зміни.",
+        type: "correct",
+        feedback: "Оксана показала роботодавцю дані: ринкова зарплата починається від 25\u00A0000 грн. Він підняв пропозицію до 24\u00A0000 грн. Тепер умови наближені до ринкових — можна переходити до пошуку."
+      },
+      {
+        letter: "В",
+        text: "Погодитися. Профіль готовий, можна публікувати вакансію та чекати відгуків.",
+        type: "wrong",
+        feedback: "Минув місяць. Жодного релевантного відгуку. Оксана не розуміє чому. Пізніше з’ясувалося: ринкова зарплата бухгалтера з повним обліком стартує від 25\u00A0000 грн. Пропозиція 18\u00A0000 грн навіть не привертає уваги."
+      }
+    ]
+  },
+  {
+    title: "Крок 3. Відбір та оцінка",
+    situation: "Оксана розмістила вакансію, отримала відгуки, провела скринінг. Тепер надсилає роботодавцю трьох кандидаток на співбесіду.\n\nОксана каже: «Роботодавець сам розбереться, як проводити співбесіду. Я свою роботу зробила&nbsp— направила людей».\n\nУтім, роботодавець — ФОП, який нещодавно відкрив бізнес і ще не має досвіду в\u00A0підборі персоналу та проведенні співбесід.",
+    options: [
+      {
+        letter: "А",
+        text: "Погодитися. Кандидаток направлено — далі справа роботодавця.",
+        type: "wrong",
+        feedback: "Роботодавець розпитав про кандидатку й обрав ту, яка «сподобалася». Через місяць з’ясувалося, що їй складно вести робочу комунікацію з постачальниками, державними органами та колегами&nbsp— виникають затримки й непорозуміння. Рішення було ухвалене на основі загального враження, без перевірки компетенцій, потрібних для ролі."
+      },
+      {
+        letter: "Б",
+        text: "Запропонувати Оксані описати роботодавцю свої висновки щодо відповідності кандидаток профілю посади й узгодити час співбесід.",
+        type: "grey",
+        feedback: "Роботодавець отримав від Оксани висновки щодо кандидаток. Це допомогло краще зрозуміти їхній досвід. Але співбесіда все одно проходила без чітких критеріїв і структури. У результаті рішення знову значною мірою базувалося на загальному враженні."
+      },
+      {
+        letter: "В",
+        text: "Запропонувати Оксані ініціювати зустріч із роботодавцем, щоб докладніше розповісти про відібраних кандидаток, обговорити гіпотези щодо їхніх сильних і\u00A0слабких компетенцій і разом підготувати запитання для співбесіди. За\u00A0потреби\u00A0— запропонувати залучити зовнішнього/-ню фахівця/-чиню для оцінки професійних компетенцій.",
+        type: "correct",
+        feedback: "Оксана обговорила з роботодавцем кандидаток до співбесіди: вони разом визначили, які компетенції перевіряти та які запитання ставити. Роботодавець провів співбесіду більш структуровано й обрав кандидатку, спираючись на конкретні критерії профілю посади."
+      }
+    ]
+  },
+  {
+    title: "Крок 4. Зворотний зв’язок кандидаткам",
+    situation: "Роботодавець обрав Марію. Двом іншим кандидаткам потрібно повідомити про відмову. Одна з них — Анна, 52 роки, з хорошим досвідом, але без практики самостійного обліку.\n\nОксана пише Анні: «На жаль, роботодавець обрав іншу кандидатку. Бажаю успіхів!».",
+    options: [
+      {
+        letter: "А",
+        text: "Запропонувати Оксані дати конкретний фідбек за критеріями профілю. Наприклад: «За результатами співбесіди ми бачимо, що вам бракує досвіду формування звітності, роботи з ПДВ і нарахування заробітної плати, лікарняних, відпускних, а це ключові задачі для цієї ролі. Тому ми вимушені вам відмовити. Водночас у вас сильний досвід роботи з первинною документацією через електронний документообіг. Якщо найближчим часом у нас з’явиться позиція з таким функціоналом, будемо раді повернутися до діалогу».",
+        type: "correct",
+        feedback: "Оксана написала: «Анно, ваш досвід у бухгалтерії — сильна сторона. На цю конкретну посаду критично важливий досвід повного самостійного обліку без головного бухгалтера. Ми бачимо потенціал і зв’яжемося, коли з’явиться відповідна можливість». Анна розуміє конкретну причину, знає, над чим працювати, зберігає мотивацію."
+      },
+      {
+        letter: "Б",
+        text: "Запропонувати Оксані бути чесною з Анною: «У вас гарний досвід, але роботодавець шукав когось молодшого та більш динамічного для цієї ролі».",
+        type: "grey",
+        feedback: "Оксана думала, що чесна. Але фідбек зачіпає вік і особисті характеристики — це дискримінація, незалежно від наміру. Анна почувається ображеною та зневіреною у власних силах. Вона починає дивитися вакансії, які не потребують фаху — пакувальниць, комірниць, — бо є шанс що її туди візьмуть «навіть в такому віці»."
+      },
+      {
+        letter: "В",
+        text: "Погодитися. Оксана повідомила про відмову — цього достатньо.",
+        type: "wrong",
+        feedback: "Анна не розуміє, чому їй відмовили. Вона думає, що причина у віці. Втрачає мотивацію продовжувати пошук роботи. Довіра до Державної служби зайнятості та до власних сил і компетенцій підірвана. Анна не хоче продовжувати пошук роботи."
+      }
+    ]
+  }
+];
+
+var TOTAL_STEPS = 4;
+var PASSING_PERCENT = 60;
+var currentStep = 0;
+var correctCount = 0;
+var stepAttempts = [];
+
+function startGame() {
+  document.getElementById('intro').classList.remove('active');
+  document.getElementById('stepScreen').classList.add('active');
+  currentStep = 0;
+  correctCount = 0;
+  stepAttempts = [0, 0, 0, 0];
+  renderStep();
+  renderDots();
+  updateProgress();
+}
+
+function renderStep() {
+  var step = STEPS[currentStep];
+  var content = document.getElementById('stepContent');
+  document.getElementById('stepSubtitle').textContent = step.title;
+
+  var situationHtml = step.situation.replace(/\n\n/g, '</p><p style="margin-top:0.5rem">');
+  // Highlight Oksana's speech
+  situationHtml = situationHtml.replace(/Оксана каже: «/g, '<span class="speaker">Оксана каже:</span>«');
+
+  var html = '<div class="situation-box"><p>' + situationHtml + '</p></div>';
+  html += '<div class="question-label">Що ви порадите Оксані?</div>';
+  html += '<div class="options-list">';
+  step.options.forEach(function (opt, idx) {
+    html += '<button class="option-btn" onclick="selectOption(' + idx + ')">';
+    html += '<span class="opt-letter">' + opt.letter + '</span>';
+    html += '<span>' + opt.text + '</span>';
+    html += '</button>';
+  });
+  html += '</div>';
+  content.innerHTML = html;
+  content.scrollTop = 0;
+  updateDots();
+}
+
+function renderDots() {
+  var dotsEl = document.getElementById('stepDots');
+  dotsEl.innerHTML = '';
+  for (var i = 0; i < TOTAL_STEPS; i++) {
+    var d = document.createElement('div');
+    d.className = 'sdot';
+    dotsEl.appendChild(d);
+  }
+}
+
+function updateDots() {
+  document.querySelectorAll('#stepDots .sdot').forEach(function (d, i) {
+    d.className = 'sdot';
+    if (i < currentStep) d.className = 'sdot done';
+    if (i === currentStep) d.className = 'sdot active';
+  });
+}
+
+function updateProgress() {
+  var pct = (currentStep / TOTAL_STEPS) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = 'Крок ' + (currentStep + 1) + ' / ' + TOTAL_STEPS;
+}
+
+function selectOption(idx) {
+  var step = STEPS[currentStep];
+  var opt = step.options[idx];
+  stepAttempts[currentStep]++;
+  showFeedback(opt.type, opt.feedback);
+}
+
+function showFeedback(type, text) {
+  var overlay = document.getElementById('feedbackOverlay');
+  var stripe = document.getElementById('fbStripe');
+  var fbText = document.getElementById('fbText');
+  var fbAction = document.getElementById('fbAction');
+
+  stripe.className = 'fb-stripe';
+  if (type === 'correct') stripe.classList.add('correct');
+  else if (type === 'wrong') stripe.classList.add('wrong');
+  else stripe.classList.add('grey');
+
+  fbText.innerHTML = text;
+
+  var actionHtml = '';
+  if (type === 'correct') {
+    if (stepAttempts[currentStep] === 1) correctCount++;
+    var btnLabel = (currentStep >= TOTAL_STEPS - 1) ? 'Переглянути результат' : 'Далі →';
+    actionHtml = '<button class="btn-primary" onclick="nextStep()">' + btnLabel + '</button>';
+  } else {
+    actionHtml = '<button class="btn-back" onclick="closeFeedback()">← Повернутися до вибору</button>';
+  }
+  fbAction.innerHTML = actionHtml;
+  overlay.classList.add('active');
+}
+
+function closeFeedback() {
+  document.getElementById('feedbackOverlay').classList.remove('active');
+}
+
+function nextStep() {
+  document.getElementById('feedbackOverlay').classList.remove('active');
+  currentStep++;
+  if (currentStep >= TOTAL_STEPS) {
+    showResult();
+  } else {
+    renderStep();
+    updateProgress();
+  }
+}
+
+function showResult() {
+  document.getElementById('stepScreen').classList.remove('active');
+  document.getElementById('result').classList.add('active');
+
+  document.getElementById('resultScore').textContent = correctCount + ' / ' + TOTAL_STEPS;
+  var pct = Math.round((correctCount / TOTAL_STEPS) * 100);
+
+  if (correctCount === TOTAL_STEPS) {
+    document.getElementById('resultSubtitle').textContent = 'Бездоганно! Всі кроки правильні з першої спроби.';
+  } else if (pct >= PASSING_PERCENT) {
+    document.getElementById('resultSubtitle').textContent = 'Гарний результат! Перегляньте алгоритм нижче.';
+  } else {
+    document.getElementById('resultSubtitle').textContent = 'Спробуйте ще раз — практика допоможе!';
+  }
+
+  SCORM.complete(correctCount, TOTAL_STEPS, PASSING_PERCENT);
+}
+
+function restartGame() {
+  document.getElementById('result').classList.remove('active');
+  startGame();
+}
+</script>
+</body>
+</html>
